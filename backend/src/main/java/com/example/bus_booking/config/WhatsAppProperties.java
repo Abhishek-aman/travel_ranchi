@@ -17,7 +17,8 @@ public record WhatsAppProperties(
 		String ticketConfirmationTemplateId,
 		String ticketConfirmationLanguageCode,
 		List<String> ticketConfirmationTemplateParams,
-		String ticketConfirmationTextTemplate) {
+		String ticketConfirmationTextTemplate,
+		String ticketDocumentUrlTemplate) {
 
 	public enum MessageMode {
 		TEXT,
@@ -67,6 +68,23 @@ public record WhatsAppProperties(
 
 				Please show this booking reference while boarding.
 				""";
+	}
+
+	public String ticketDocumentUrl(String bookingReference, String ticketToken) {
+		if (!hasText(bookingReference) || !hasText(ticketToken)) {
+			return null;
+		}
+		String template = hasText(ticketDocumentUrlTemplate)
+				? ticketDocumentUrlTemplate
+				: ticketBaseUrlOrDefault() + "/api/public/tickets/{{bookingReference}}.pdf?token={{ticketToken}}";
+		return template.replace("{{bookingReference}}", bookingReference).replace("{{ticketToken}}", ticketToken);
+	}
+
+	private String ticketBaseUrlOrDefault() {
+		if (!hasText(ticketBaseUrl)) {
+			return "https://travelranchi.com";
+		}
+		return ticketBaseUrl.endsWith("/") ? ticketBaseUrl.substring(0, ticketBaseUrl.length() - 1) : ticketBaseUrl;
 	}
 
 	public boolean isConfigured() {

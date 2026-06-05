@@ -78,6 +78,25 @@ Use strong unique values for:
 - `SPRING_DATASOURCE_PASSWORD` - same value as `MYSQL_PASSWORD`
 - `APP_JWT_SECRET`
 
+### Ticket Email Notifications
+
+Ticket email notifications are feature-flagged and disabled by default. Enable them only after SMTP is configured:
+
+```sh
+APP_NOTIFICATIONS_EMAIL_ENABLED=true
+APP_NOTIFICATIONS_EMAIL_FROM=tickets@travelranchi.com
+APP_NOTIFICATIONS_SUPPORT_PHONE="+91 <support-number>"
+APP_NOTIFICATIONS_SUPPORT_EMAIL=support@travelranchi.com
+SPRING_MAIL_HOST=<smtp-host>
+SPRING_MAIL_PORT=587
+SPRING_MAIL_USERNAME=<smtp-username>
+SPRING_MAIL_PASSWORD=<smtp-password>
+SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
+SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
+```
+
+The email includes the TravelRanchi-branded e-ticket PDF as an attachment and is fail-soft: booking confirmation still succeeds if SMTP is unavailable.
+
 ### WhatsApp Ticket Notifications
 
 WhatsApp ticket confirmations are feature-flagged and disabled by default.
@@ -100,6 +119,7 @@ APP_WHATSAPP_TICKET_CONFIRMATION_TEMPLATE_ID=<gupshup-template-id>
 APP_WHATSAPP_TICKET_CONFIRMATION_LANGUAGE_CODE=en
 APP_WHATSAPP_TICKET_CONFIRMATION_TEMPLATE_PARAMS=passengerName,bookingReference,route,travelDate,departureTime,seatLabels,ticketUrl
 APP_WHATSAPP_TICKET_BASE_URL=https://travelranchi.com
+APP_WHATSAPP_TICKET_DOCUMENT_URL_TEMPLATE=
 ```
 
 `APP_WHATSAPP_MESSAGE_MODE` supports:
@@ -116,6 +136,41 @@ Supported template placeholders:
 - `departureTime`
 - `seatLabels`
 - `ticketUrl`
+- `ticketDocumentUrl`
+- `ticketFileName`
+
+Suggested approved WhatsApp utility template body:
+
+```text
+Dear {{1}},
+your TravelRanchi ticket is confirmed.
+
+Booking ID: {{2}}
+Route: {{3}}
+Travel date: {{4}}
+Departure: {{5}}
+Seats: {{6}}
+
+Your e-ticket is attached and has also been sent to your registered email ID. Please reach the boarding point at least 30 minutes before departure and carry a valid ID.
+
+View ticket: {{7}}
+
+Team TravelRanchi
+```
+
+Use template params in this order:
+
+```text
+passengerName,bookingReference,route,travelDate,departureTime,seatLabels,ticketUrl
+```
+
+For a WhatsApp PDF attachment, create/approve the template as a document media template. Leave `APP_WHATSAPP_TICKET_DOCUMENT_URL_TEMPLATE` blank to use TravelRanchi's signed public ticket URL:
+
+```text
+https://travelranchi.com/api/public/tickets/{{bookingReference}}.pdf?token={{ticketToken}}
+```
+
+You can override the URL template if tickets are later stored on S3 or another public file service.
 
 The feature is fail-soft: if WhatsApp is disabled, misconfigured, or temporarily down, the booking still succeeds and the failure is logged.
 

@@ -10,7 +10,9 @@ public record TicketConfirmationMessage(
 		String travelDate,
 		String departureTime,
 		String seatLabels,
-		String ticketUrl) {
+		String ticketUrl,
+		String ticketDocumentUrl,
+		String ticketFileName) {
 
 	public Map<String, String> placeholders() {
 		return Map.of(
@@ -20,6 +22,8 @@ public record TicketConfirmationMessage(
 				"travelDate", travelDate,
 				"departureTime", departureTime,
 				"seatLabels", seatLabels,
-				"ticketUrl", ticketUrl);
+				"ticketUrl", ticketUrl,
+				"ticketDocumentUrl", ticketDocumentUrl == null ? "" : ticketDocumentUrl,
+				"ticketFileName", ticketFileName == null ? "" : ticketFileName);
 	}
 }

@@ -3,13 +3,20 @@ package com.example.bus_booking.web;
 import com.example.bus_booking.domain.Route;
 import com.example.bus_booking.domain.Trip;
 import com.example.bus_booking.domain.TripSeat;
+import com.example.bus_booking.repository.BookingRepository;
+import com.example.bus_booking.repository.PassengerRepository;
 import com.example.bus_booking.repository.RouteRepository;
 import com.example.bus_booking.repository.TripRepository;
 import com.example.bus_booking.repository.TripSeatRepository;
 import com.example.bus_booking.service.BulkBookingService;
+import com.example.bus_booking.service.TicketAccessTokenService;
+import com.example.bus_booking.service.TicketPdfService;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,13 +33,23 @@ public class PublicController {
 	private final TripRepository tripRepository;
 	private final TripSeatRepository tripSeatRepository;
 	private final BulkBookingService bulkBookingService;
+	private final BookingRepository bookingRepository;
+	private final PassengerRepository passengerRepository;
+	private final TicketPdfService ticketPdfService;
+	private final TicketAccessTokenService ticketAccessTokenService;
 
 	public PublicController(RouteRepository routeRepository, TripRepository tripRepository,
-			TripSeatRepository tripSeatRepository, BulkBookingService bulkBookingService) {
+			TripSeatRepository tripSeatRepository, BulkBookingService bulkBookingService,
+			BookingRepository bookingRepository, PassengerRepository passengerRepository,
+			TicketPdfService ticketPdfService, TicketAccessTokenService ticketAccessTokenService) {
 		this.routeRepository = routeRepository;
 		this.tripRepository = tripRepository;
 		this.tripSeatRepository = tripSeatRepository;
 		this.bulkBookingService = bulkBookingService;
+		this.bookingRepository = bookingRepository;
+		this.passengerRepository = passengerRepository;
+		this.ticketPdfService = ticketPdfService;
+		this.ticketAccessTokenService = ticketAccessTokenService;
 	}
 
 	public record RouteDto(Long id, String origin, String destination, String departureTime) {
@@ -80,6 +97,21 @@ public class PublicController {
 		var r = bulkBookingService.submit(body.requesterName(), body.email(), body.phone(), body.routeId(),
 				body.tripDate(), body.requestedSeats(), body.notes());
 		return new BulkBookingResponse(r.getId(), r.getStatus().name());
+	}
+
+	@GetMapping("/tickets/{bookingReference}.pdf")
+	public ResponseEntity<byte[]> ticketPdf(@PathVariable String bookingReference, @RequestParam String token) {
+		if (!ticketAccessTokenService.isValid(bookingReference, token)) {
+			return ResponseEntity.notFound().build();
+		}
+		var booking = bookingRepository.findByBookingReference(bookingReference)
+				.orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+		var passengers = passengerRepository.findByBooking_Id(booking.getId());
+		byte[] pdf = ticketPdfService.buildTicketPdf(booking, passengers);
+		return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=TravelRanchi-ticket-" + bookingReference + ".pdf")
+				.contentType(MediaType.APPLICATION_PDF)
+				.body(pdf);
 	}
 
 	public record BulkBookingResponse(Long id, String status) {

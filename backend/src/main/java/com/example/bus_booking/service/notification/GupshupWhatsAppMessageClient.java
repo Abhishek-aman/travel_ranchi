@@ -39,10 +39,24 @@ public class GupshupWhatsAppMessageClient implements WhatsAppMessageClient {
 	}
 
 	@Override
-	public void sendTemplate(String to, String templateId, String languageCode, List<String> bodyParameters) {
+	public void sendTemplate(String to, String templateId, String languageCode, List<String> bodyParameters,
+			String documentUrl, String documentFileName) {
 		List<FormField> fields = commonFields(to);
 		fields.add(new FormField("template", toJson(Map.of("id", templateId, "params", bodyParameters))));
+		if (hasText(documentUrl)) {
+			fields.add(new FormField("message", documentMessage(documentUrl, documentFileName)));
+		}
 		post(properties.gupshupTemplateEndpointOrDefault(), fields);
+	}
+
+	@Override
+	public void sendDocument(String to, String documentUrl, String documentFileName) {
+		if (!hasText(documentUrl)) {
+			return;
+		}
+		List<FormField> fields = commonFields(to);
+		fields.add(new FormField("message", documentMessage(documentUrl, documentFileName)));
+		post(properties.gupshupMessageEndpointOrDefault(), fields);
 	}
 
 	private List<FormField> commonFields(String to) {
@@ -95,6 +109,17 @@ public class GupshupWhatsAppMessageClient implements WhatsAppMessageClient {
 		} catch (JsonProcessingException e) {
 			throw new IllegalStateException("Could not serialize Gupshup payload", e);
 		}
+	}
+
+	private String documentMessage(String documentUrl, String documentFileName) {
+		Map<String, String> document = hasText(documentFileName)
+				? Map.of("link", documentUrl, "filename", documentFileName)
+				: Map.of("link", documentUrl);
+		return toJson(Map.of("type", "document", "document", document));
+	}
+
+	private boolean hasText(String value) {
+		return value != null && !value.isBlank();
 	}
 
 	private record FormField(String name, String value) {

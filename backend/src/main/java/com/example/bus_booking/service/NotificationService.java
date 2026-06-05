@@ -4,6 +4,7 @@ import com.example.bus_booking.config.WhatsAppProperties;
 import com.example.bus_booking.domain.Booking;
 import com.example.bus_booking.domain.Passenger;
 import com.example.bus_booking.repository.PassengerRepository;
+import com.example.bus_booking.service.notification.EmailTicketNotificationService;
 import com.example.bus_booking.service.notification.PassengerPhoneFormatter;
 import com.example.bus_booking.service.notification.TicketConfirmationMessage;
 import com.example.bus_booking.service.notification.WhatsAppTicketNotificationService;
@@ -26,13 +27,19 @@ public class NotificationService {
 	private final WhatsAppProperties whatsAppProperties;
 	private final PassengerPhoneFormatter phoneFormatter;
 	private final WhatsAppTicketNotificationService whatsAppTicketNotificationService;
+	private final EmailTicketNotificationService emailTicketNotificationService;
+	private final TicketAccessTokenService ticketAccessTokenService;
 
 	public NotificationService(PassengerRepository passengerRepository, WhatsAppProperties whatsAppProperties,
-			PassengerPhoneFormatter phoneFormatter, WhatsAppTicketNotificationService whatsAppTicketNotificationService) {
+			PassengerPhoneFormatter phoneFormatter, WhatsAppTicketNotificationService whatsAppTicketNotificationService,
+			EmailTicketNotificationService emailTicketNotificationService,
+			TicketAccessTokenService ticketAccessTokenService) {
 		this.passengerRepository = passengerRepository;
 		this.whatsAppProperties = whatsAppProperties;
 		this.phoneFormatter = phoneFormatter;
 		this.whatsAppTicketNotificationService = whatsAppTicketNotificationService;
+		this.emailTicketNotificationService = emailTicketNotificationService;
+		this.ticketAccessTokenService = ticketAccessTokenService;
 	}
 
 	public void sendTicketConfirmation(Booking booking, byte[] pdfBytes) {
@@ -40,15 +47,16 @@ public class NotificationService {
 		if (pdfBytes != null) {
 			log.debug("Generated ticket PDF size={} bytes for ref={}", pdfBytes.length, booking.getBookingReference());
 		}
-		sendWhatsAppTicketConfirmation(booking);
+		List<Passenger> passengers = passengerRepository.findByBooking_Id(booking.getId());
+		emailTicketNotificationService.sendTicketConfirmation(booking, passengers, pdfBytes);
+		sendWhatsAppTicketConfirmation(booking, passengers);
 	}
 
-	private void sendWhatsAppTicketConfirmation(Booking booking) {
+	private void sendWhatsAppTicketConfirmation(Booking booking, List<Passenger> passengers) {
 		if (!whatsAppProperties.enabled()) {
 			log.info("WhatsApp notifications disabled; skipping booking ref={}", booking.getBookingReference());
 			return;
 		}
-		List<Passenger> passengers = passengerRepository.findByBooking_Id(booking.getId());
 		if (passengers.isEmpty()) {
 			log.warn("No passengers found for booking ref={}; skipping WhatsApp confirmation",
 					booking.getBookingReference());
@@ -83,7 +91,14 @@ public class NotificationService {
 				booking.getTrip().getTripDate().toString(),
 				departureTime,
 				seatLabels,
-				ticketUrl(booking));
+				ticketUrl(booking),
+				whatsAppProperties.ticketDocumentUrl(booking.getBookingReference(),
+						ticketAccessTokenService.tokenFor(booking.getBookingReference())),
+				ticketFileName(booking));
+	}
+
+	private String ticketFileName(Booking booking) {
+		return "TravelRanchi-ticket-" + booking.getBookingReference() + ".pdf";
 	}
 
 	private String ticketUrl(Booking booking) {

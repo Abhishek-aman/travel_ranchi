@@ -53,6 +53,9 @@ public class WhatsAppTicketNotificationService {
 	private void sendText(TicketConfirmationMessage message) {
 		String body = renderer.renderText(properties.ticketConfirmationTextTemplateOrDefault(), message.placeholders());
 		client.sendText(message.to(), body);
+		if (hasText(message.ticketDocumentUrl())) {
+			client.sendDocument(message.to(), message.ticketDocumentUrl(), message.ticketFileName());
+		}
 	}
 
 	private void sendTemplate(TicketConfirmationMessage message) {
@@ -64,7 +67,12 @@ public class WhatsAppTicketNotificationService {
 		}
 		var parameters = renderer.resolveParameters(properties.ticketConfirmationTemplateParamsOrDefault(),
 				message.placeholders());
-		client.sendTemplate(message.to(), templateId, properties.ticketConfirmationLanguageCodeOrDefault(), parameters);
+		client.sendTemplate(message.to(), templateId, properties.ticketConfirmationLanguageCodeOrDefault(), parameters,
+				message.ticketDocumentUrl(), message.ticketFileName());
+	}
+
+	private boolean hasText(String value) {
+		return value != null && !value.isBlank();
 	}
 
 	private String maskRecipient(String recipient) {
